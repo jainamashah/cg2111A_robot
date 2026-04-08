@@ -210,10 +210,12 @@ static void pollButton() {
 
 static const uint8_t servoBit[4] = { PC7, PC6, PC5, PC4 }; // pins 30,31,32,33
 
-volatile uint16_t servoTicks[4]  = {3000, 3000, 3000, 3000}; // 90° = 1500 µs
+// angleToTicks: 0°=1000, 90°=3000, 180°=5000
+// Base=80°→2778, Shoulder=100°→3222, Elbow=110°→3444, Gripper=70°→2556
+volatile uint16_t servoTicks[4]  = {2778, 3222, 3444, 2556};
 volatile uint8_t  servoChannel   = 0;
 
-static int _armAngle[4] = {90, 90, 90, 90};
+static int _armAngle[4] = {80, 100, 110, 70};
 static int armMsPerDeg  = 10;
 
 ISR(TIMER5_COMPA_vect) {
@@ -350,12 +352,12 @@ static void handleCommand(const TPacket *pkt) {
 
         // ---- Arm ----
         case COMMAND_ARM_BASE:
-            moveServoBlocking(0, constrain((int)pkt->params[0], 0, 180));
+            moveServoBlocking(0, constrain((int)pkt->params[0], 0, 140));
             sendResponse(RESP_OK, 0, "Base done");
             break;
 
         case COMMAND_ARM_SHOULDER:
-            moveServoBlocking(1, constrain((int)pkt->params[0], 60, 180));
+            moveServoBlocking(1, constrain((int)pkt->params[0], 60, 140));
             sendResponse(RESP_OK, 0, "Shoulder done");
             break;
 
@@ -365,15 +367,15 @@ static void handleCommand(const TPacket *pkt) {
             break;
 
         case COMMAND_ARM_GRIPPER:
-            moveServoBlocking(3, constrain((int)pkt->params[0], 70, 120));
+            moveServoBlocking(3, constrain((int)pkt->params[0], 70, 92));
             sendResponse(RESP_OK, 0, "Gripper done");
             break;
 
         case COMMAND_ARM_HOME:
-            moveServoBlocking(0, 90);
-            moveServoBlocking(1, 90);
-            moveServoBlocking(2, 90);
-            moveServoBlocking(3, 90);
+            moveServoBlocking(0, 80);   // Base center
+            moveServoBlocking(1, 100);  // Shoulder mid
+            moveServoBlocking(2, 110);  // Elbow back (ideal)
+            moveServoBlocking(3, 70);   // Gripper open
             sendResponse(RESP_OK, 0, "Home done");
             break;
 
