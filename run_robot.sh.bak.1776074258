@@ -1,0 +1,29 @@
+#!/bin/bash
+# Script to compile and upload Arduino code, then run pi_sensor.py
+
+# Set paths
+SKETCH_DIR="$(dirname "$0")/arduino/Studio15_Movement"
+SKETCH_NAME="Studio15_Movement.ino"
+PY_SCRIPT="$(dirname "$0")/pi_sensor.py"
+PORT="/dev/ttyACM0"
+FQBN="arduino:avr:uno"
+
+# Compile Arduino code
+arduino-cli compile --fqbn $FQBN "$SKETCH_DIR/$SKETCH_NAME"
+if [ $? -ne 0 ]; then
+  echo "Arduino compile failed!"
+  exit 1
+fi
+
+# Upload Arduino code
+arduino-cli upload -p $PORT --fqbn $FQBN "$SKETCH_DIR/$SKETCH_NAME"
+if [ $? -ne 0 ]; then
+  echo "Arduino upload failed!"
+  exit 1
+fi
+
+echo "Arduino code uploaded successfully. Starting pi_sensor.py..."
+
+# Activate Python environment and run pi_sensor.py
+source "$(dirname "$0")/env/bin/activate"
+python3 "$PY_SCRIPT"
