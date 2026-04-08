@@ -199,50 +199,59 @@ static void pollButton() {
 }
 
 // =====================================================================
-// Arm Servos — Timer3 CTC on PORTC bits 4-7
+// Arm Servos — bare-metal Timer5 CTC (pins 30-33 = PC7-PC4)
+// Timer5 is not used by AFMotor, so no conflict.
+// Identical approach to Studio7_Arm.ino but using Timer5 instead of Timer3.
 // =====================================================================
 
-static const uint8_t servoBit[4] = { 7, 6, 5, 4 }; // Base, Shoulder, Elbow, Gripper
+#define SERVO_FRAME_TICKS  40000U   // 20 ms at 0.5 µs/tick (prescaler 8, 16 MHz)
+#define SERVO_MIN_TICKS     1000U   // 500 µs  → 0°
+#define SERVO_MAX_TICKS     5000U   // 2500 µs → 180°
 
-#define ARM_FRAME_TICKS     40000  // 20ms
-#define ARM_MIN_PULSE_TICKS 1000   // 0.5ms
-#define ARM_MAX_PULSE_TICKS 5000   // 2.5ms
+static const uint8_t servoBit[4] = { PC7, PC6, PC5, PC4 }; // pins 30,31,32,33
 
-volatile uint16_t servoTicks[4] = {3000, 3000, 3000, 3000};
-volatile uint8_t  servoChannel = 0;
-static int armMsPerDeg = 10;
+volatile uint16_t servoTicks[4]  = {3000, 3000, 3000, 3000}; // 90° = 1500 µs
+volatile uint8_t  servoChannel   = 0;
+
+static int _armAngle[4] = {90, 90, 90, 90};
+static int armMsPerDeg  = 10;
 
 ISR(TIMER5_COMPA_vect) {
+    // End pulse for previous channel
     if (servoChannel > 0 && servoChannel <= 4)
         PORTC &= ~(1 << servoBit[servoChannel - 1]);
+
     if (servoChannel < 4) {
+        // Start pulse for this channel
         PORTC |= (1 << servoBit[servoChannel]);
         OCR5A = servoTicks[servoChannel];
         servoChannel++;
     } else {
+        // All channels done — fill remainder of 20 ms frame
         uint16_t spent = servoTicks[0] + servoTicks[1] + servoTicks[2] + servoTicks[3];
-        OCR5A = (ARM_FRAME_TICKS > spent) ? (ARM_FRAME_TICKS - spent) : 1000;
+        OCR5A = (SERVO_FRAME_TICKS > spent) ? (SERVO_FRAME_TICKS - spent) : 1000U;
         servoChannel = 0;
     }
 }
 
 static uint16_t angleToTicks(int angle) {
-    if (angle < 0) angle = 0;
+    if (angle < 0)   angle = 0;
     if (angle > 180) angle = 180;
-    return (uint16_t)map(angle, 0, 180, ARM_MIN_PULSE_TICKS, ARM_MAX_PULSE_TICKS);
+    return (uint16_t)map(angle, 0, 180, SERVO_MIN_TICKS, SERVO_MAX_TICKS);
 }
 
 static void moveServoBlocking(int index, int targetAngle) {
     uint16_t targetTk = angleToTicks(targetAngle);
+    _armAngle[index] = targetAngle;
     while (true) {
-        uint16_t current;
-        cli(); current = servoTicks[index]; sei();
-        if (abs((int)current - (int)targetTk) <= 22) {
+        uint16_t cur;
+        cli(); cur = servoTicks[index]; sei();
+        if (abs((int)cur - (int)targetTk) <= 22) {
             cli(); servoTicks[index] = targetTk; sei();
             break;
         }
-        if (current < targetTk) current += 22; else current -= 22;
-        cli(); servoTicks[index] = current; sei();
+        cur += (cur < targetTk) ? 22 : -22;
+        cli(); servoTicks[index] = cur; sei();
         delay(armMsPerDeg);
     }
 }
@@ -397,14 +406,14 @@ void setup() {
     btnStable = btnLast;
     btnChangeMs = millis();
 
-    // Arm servos: PORTC bits 4-7 output, Timer5 CTC prescaler 8
-    // Timer3 is avoided because AFMotor uses it for M2 (pin 3=OC3C) and M4 (pin 5=OC3A) on Mega
-    DDRC |= (1 << PC4) | (1 << PC5) | (1 << PC6) | (1 << PC7);
+    // Arm servos: PORTC PC4-PC7 as outputs, Timer5 CTC prescaler 8
+    DDRC  |=  (1 << PC4) | (1 << PC5) | (1 << PC6) | (1 << PC7);
     PORTC &= ~((1 << PC4) | (1 << PC5) | (1 << PC6) | (1 << PC7));
     TCCR5A = 0;
-    TCCR5B = (1 << CS51) | (1 << WGM52);
+    TCCR5B = (1 << CS51) | (1 << WGM52);  // CTC, prescaler 8 → 0.5 µs/tick
+    TCNT5  = 0;
+    OCR5A  = 1000;
     TIMSK5 |= (1 << OCIE5A);
-    OCR5A = 1000;
 
     // Encoders: Pin 19=INT4, Pin 18=INT5, rising edge
     DDRD &= ~((1 << PD2) | (1 << PD3));
