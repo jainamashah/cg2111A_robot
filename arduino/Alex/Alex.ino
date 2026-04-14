@@ -215,7 +215,7 @@ static const uint8_t servoBit[4] = { PC7, PC6, PC5, PC4 }; // pins 30,31,32,33
 volatile uint16_t servoTicks[4]  = {2778, 3222, 3444, 2556};
 volatile uint8_t  servoChannel   = 0;
 
-static int _armAngle[4] = {80, 100, 110, 70};
+static int _armAngle[4] = {80, 60, 160, 70};
 static int armMsPerDeg  = 10;
 
 ISR(TIMER5_COMPA_vect) {
@@ -373,8 +373,8 @@ static void handleCommand(const TPacket *pkt) {
 
         case COMMAND_ARM_HOME:
             moveServoBlocking(0, 80);   // Base center
-            moveServoBlocking(1, 100);  // Shoulder mid
-            moveServoBlocking(2, 110);  // Elbow back (ideal)
+            moveServoBlocking(1, 60);   // Shoulder down
+            moveServoBlocking(2, 160);  // Elbow extended
             moveServoBlocking(3, 70);   // Gripper open
             sendResponse(RESP_OK, 0, "Home done");
             break;

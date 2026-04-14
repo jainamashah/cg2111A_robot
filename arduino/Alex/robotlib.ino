@@ -29,26 +29,36 @@ void robotSetSpeed(uint8_t s) {
 uint8_t robotGetSpeed() { return g_speed; }
 
 void robotStop() {
+    m1.setSpeed(g_speed); m2.setSpeed(g_speed);
+    m3.setSpeed(g_speed); m4.setSpeed(g_speed);
     m1.run(RELEASE); m2.run(RELEASE);
     m3.run(RELEASE); m4.run(RELEASE);
 }
 
 void robotForward() {
+    m1.setSpeed(g_speed); m2.setSpeed(g_speed);
+    m3.setSpeed(g_speed); m4.setSpeed(g_speed);
     m4.run(FORWARD);  m3.run(BACKWARD);  // FL fwd, FR back (flipped)
     m1.run(FORWARD);  m2.run(BACKWARD);  // BL fwd, BR back (flipped)
 }
 
 void robotBackward() {
+    m1.setSpeed(g_speed); m2.setSpeed(g_speed);
+    m3.setSpeed(g_speed); m4.setSpeed(g_speed);
     m4.run(BACKWARD); m3.run(FORWARD);   // FL back, FR fwd (flipped)
     m1.run(BACKWARD); m2.run(FORWARD);   // BL back, BR fwd (flipped)
 }
 
 void robotTurnLeft() {
+    m1.setSpeed(170); m2.setSpeed(170);
+    m3.setSpeed(170); m4.setSpeed(170);
     m4.run(BACKWARD); m3.run(BACKWARD);  // left side back, right side back (flipped = fwd)
     m1.run(BACKWARD); m2.run(BACKWARD);
 }
 
 void robotTurnRight() {
+    m1.setSpeed(170); m2.setSpeed(170);
+    m3.setSpeed(170); m4.setSpeed(170);
     m4.run(FORWARD);  m3.run(FORWARD);   // left side fwd, right side fwd (flipped = back)
     m1.run(FORWARD);  m2.run(FORWARD);
 }

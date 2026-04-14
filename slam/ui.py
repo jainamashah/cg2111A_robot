@@ -83,7 +83,7 @@ class SlamApp(App[None]):
     }
     #status {
         height: auto;
-        color: bright_green;
+        color: ansi_bright_green;
         background: #0a0f1a;
         padding: 0 1;
     }
@@ -290,8 +290,15 @@ class SlamApp(App[None]):
                 int((rob_col - col_lo) / col_span * disp_cols)))
             robot_sr = max(0, min(disp_rows - 1,
                 int((rob_row - row_lo) / row_span * disp_rows)))
+            # Cross pattern: centre + 4 adjacent cells
+            robot_cells = set()
+            for dr, dc in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]:
+                r, c = robot_sr + dr, robot_sc + dc
+                if 0 <= r < disp_rows and 0 <= c < disp_cols:
+                    robot_cells.add((r, c))
         else:
             robot_sc = robot_sr = -1
+            robot_cells = set()
 
         # Downsample the map region to display resolution.
         vis_idx = render_map_numpy(
@@ -308,15 +315,20 @@ class SlamApp(App[None]):
             run_style = ''
 
             for sc in range(disp_cols):
-                if robot_visible and sr == robot_sr and sc == robot_sc:
+                if (sr, sc) in robot_cells:
                     # Flush any pending run, then draw the robot marker.
                     if run_glyph:
                         text.append(run_glyph, style=run_style)
                         run_glyph = ''
-                    text.append(
-                        robot_glyph(snapshot['theta_deg']),
-                        style=_STYLE_ROBOT,
-                    )
+                    if sr == robot_sr and sc == robot_sc:
+                        # Centre cell: direction arrow
+                        text.append(
+                            robot_glyph(snapshot['theta_deg']),
+                            style=_STYLE_ROBOT,
+                        )
+                    else:
+                        # Adjacent cells: solid block for visibility
+                        text.append('█', style=_STYLE_ROBOT)
                     continue
 
                 _, glyph, style = _VIS_TABLE[int(row_data[sc])]
