@@ -97,20 +97,20 @@ INITIAL_ROUNDS_SKIP = 5
 
 # How many times per second the terminal map refreshes.
 # Lower values reduce CPU load; higher values give a smoother display.
-UI_REFRESH_HZ = 2
+UI_REFRESH_HZ = 4
 
 # Maximum width and height of the rendered map in terminal cells.
 # Reduce these if the display is too slow on your terminal emulator.
-MAX_RENDER_COLS = 120
-MAX_RENDER_ROWS = 45
+MAX_RENDER_COLS = 160
+MAX_RENDER_ROWS = 55
 
 # How often the map is copied from the SLAM process (times per second).
 # Copying 1 MB of map data is relatively expensive; keep this low.
-MAP_UPDATE_HZ = 1.0
+MAP_UPDATE_HZ = 4.0
 MAP_UPDATE_INTERVAL = 1.0 / MAP_UPDATE_HZ
 
 # Default zoom level index into ZOOM_HALF_M (0 = full map).
-DEFAULT_ZOOM = 0
+DEFAULT_ZOOM = 2
 
 # How far to pan per key-press, as a fraction of the current view half-width.
 PAN_STEP_FRACTION = 0.20
@@ -128,4 +128,5 @@ ZOOM_HALF_M = [
     MAP_SIZE_METERS / 3.0,
     MAP_SIZE_METERS / 5.0,
     MAP_SIZE_METERS / 8.0,
+    MAP_SIZE_METERS / 16.0,   # ~0.5 m half-width: very close for tight maze corridors
 ]

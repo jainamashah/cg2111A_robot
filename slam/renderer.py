@@ -35,22 +35,22 @@ from settings import (
 # ===========================================================================
 
 # Unicode block-drawing characters used to represent each map state.
-_GLYPH_WALL       = '\u2588'  # full block
-_GLYPH_WALL_SOFT  = '\u2593'  # dark shade
-_GLYPH_FRONTIER   = '\u2592'  # medium shade
-_GLYPH_UNKNOWN    = '\u00b7'  # middle dot
-_GLYPH_FREE       = '\u2591'  # light shade
-_GLYPH_FREE_CLEAR = '\u25e6'  # white bullet
+_GLYPH_WALL       = '\u2588'  # full block  - bright white, pops as maze wall
+_GLYPH_WALL_SOFT  = '\u2593'  # dark shade  - near-wall softening
+_GLYPH_FRONTIER   = '\u2591'  # light shade - frontier / mixed occupancy
+_GLYPH_UNKNOWN    = ' '       # space       - unknown areas are just dark
+_GLYPH_FREE       = ' '       # space       - passable corridors, dark bg
+_GLYPH_FREE_CLEAR = ' '       # space       - confirmed free, darkest bg
 _GLYPH_ROBOT      = '\u25c9'  # fisheye (robot marker)
 
 # Rich markup style strings for each map state.
-_STYLE_WALL       = 'bold bright_red'
-_STYLE_WALL_SOFT  = 'red'
-_STYLE_FRONTIER   = 'yellow'
-_STYLE_UNKNOWN    = 'bright_black'
-_STYLE_FREE       = 'green'
-_STYLE_FREE_CLEAR = 'bright_green'
-_STYLE_ROBOT      = 'bold cyan'
+_STYLE_WALL       = 'bold bright_white'
+_STYLE_WALL_SOFT  = 'white'
+_STYLE_FRONTIER   = 'bright_black'
+_STYLE_UNKNOWN    = 'on #1a1a2e'   # very dark blue background
+_STYLE_FREE       = 'on #111111'   # near-black background
+_STYLE_FREE_CLEAR = 'on #0a0a0a'   # near-black background - confirmed free
+_STYLE_ROBOT      = 'bold bright_yellow'
 
 # Direction arrows for the robot marker (8 compass octants).
 # Index 0 = east (positive x), then CCW: NE, N, NW, W, SW, S, SE.
@@ -65,12 +65,11 @@ _DIRECTION_GLYPHS = ['\u2192', '\u2197', '\u2191', '\u2196',
 # Each row covers occupancy bytes up to (but not including) the threshold.
 # Ordered from darkest (wall) to lightest (clear free space).
 _VIS_TABLE = [
-    (40,  _GLYPH_WALL,       _STYLE_WALL),
-    (100, _GLYPH_WALL_SOFT,  _STYLE_WALL_SOFT),
-    (120, _GLYPH_FRONTIER,   _STYLE_FRONTIER),
-    (145, _GLYPH_UNKNOWN,    _STYLE_UNKNOWN),
-    # (220, _GLYPH_FREE,       _STYLE_FREE),
-    (256, _GLYPH_FREE_CLEAR, _STYLE_FREE_CLEAR),
+    (50,  '\u2588', 'bold bright_white'),   # wall           - full block, bright white
+    (110, '\u2593', 'white'),               # near wall      - dark shade
+    (130, '\u2591', 'bright_black'),        # frontier       - light shade, dim grey
+    (145, ' ',      'on #1a1a2e'),          # unknown        - dark blue background
+    (256, ' ',      'on #0d1117'),          # free space     - near-black background
 ]
 
 # Pre-build a 256-element lookup array: byte value -> _VIS_TABLE index.

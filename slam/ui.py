@@ -60,7 +60,7 @@ class SlamApp(App[None]):
 
     CSS = """
     Screen {
-        background: #101418;
+        background: #000000;
         color: white;
     }
     #root {
@@ -70,8 +70,8 @@ class SlamApp(App[None]):
     #header {
         height: auto;
         content-align: left middle;
-        color: white;
-        background: #1d2630;
+        color: cyan;
+        background: #0d1b2a;
         padding: 0 1;
         text-style: bold;
     }
@@ -79,22 +79,22 @@ class SlamApp(App[None]):
         height: 1fr;
         padding: 0 0;
         content-align: center middle;
-        background: #0b0f14;
+        background: #000000;
     }
     #status {
         height: auto;
-        color: white;
-        background: #182028;
+        color: bright_green;
+        background: #0a0f1a;
         padding: 0 1;
     }
     #help {
         height: auto;
         color: #b8c4cf;
-        background: #141b22;
+        background: #050a10;
         padding: 0 1;
     }
     Footer {
-        background: #1d2630;
+        background: #0d1b2a;
     }
     """
 
@@ -108,6 +108,7 @@ class SlamApp(App[None]):
         Binding('3',     'set_zoom(2)',  'Zoom 3',    show=False),
         Binding('4',     'set_zoom(3)',  'Zoom 4',    show=False),
         Binding('5',     'set_zoom(4)',  'Zoom 5',    show=False),
+        Binding('6',     'set_zoom(5)',  'Zoom 6',    show=False),
         Binding('left',  'pan_left',    'Pan Left',  show=False),
         Binding('h',     'pan_left',    'Pan Left',  show=False),
         Binding('right', 'pan_right',   'Pan Right', show=False),
@@ -362,20 +363,29 @@ class SlamApp(App[None]):
         # Describe the current view window.
         half_m = ZOOM_HALF_M[self.zoom_idx]
         if half_m is None:
-            view_str = (f'full map {MAP_SIZE_METERS:.1f}m x '
-                        f'{MAP_SIZE_METERS:.1f}m')
+            view_str = f'full  {MAP_SIZE_METERS:.0f}m\u00d7{MAP_SIZE_METERS:.0f}m'
             pan_text = 'centered'
         else:
-            view_str = f'close-up {half_m * 2:.1f}m x {half_m * 2:.1f}m'
+            view_str = f'{half_m * 2:.1f}m\u00d7{half_m * 2:.1f}m'
             if abs(self.pan_x_mm) < 0.5 and abs(self.pan_y_mm) < 0.5:
                 pan_text = 'centered'
             else:
                 pan_text = (f'{self.pan_x_mm / 1000:+.2f},'
                             f'{self.pan_y_mm / 1000:+.2f}m')
 
+        # Compass rose arrow for current robot heading.
+        _COMPASS_ARROWS = ['\u2192', '\u2197', '\u2191', '\u2196',
+                           '\u2190', '\u2199', '\u2193', '\u2198']
+        theta = snapshot['theta_deg']
+        arrow_idx = (int(round(theta / 45.0)) + 2) % 8
+        compass_arrow = _COMPASS_ARROWS[arrow_idx]
+
         header.update(
-            f'SLAM Map | View: {view_str} | '
-            f'Zoom {self.zoom_idx + 1}/{len(ZOOM_HALF_M)} | {state}'
+            f'\u2588 SLAM MAP \u2588  '
+            f'View: {view_str}  |  '
+            f'Zoom {self.zoom_idx + 1}/{len(ZOOM_HALF_M)}  |  '
+            f'Forward: {compass_arrow}  |  '
+            f'{state}'
         )
 
         # Only re-render the map when something that affects the image changed.
@@ -397,31 +407,43 @@ class SlamApp(App[None]):
 
         robot_visible = self._cached_robot_visible
 
-        # Status bar: pose, scan quality, pan offset, and any warnings.
+        # Compass direction label for heading.
+        _COMPASS_NAMES = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE']
+        theta = snapshot['theta_deg']
+        compass_idx = (int(round(theta / 45.0)) + 2) % 8
+        compass_name = _COMPASS_NAMES[compass_idx]
+
+        # Distance from start (origin is map centre).
+        x_m = snapshot['x_mm'] / 1000.0
+        y_m = snapshot['y_mm'] / 1000.0
+        dist_m = (x_m ** 2 + y_m ** 2) ** 0.5
+
+        # Status bar: clean compass + position + scan quality.
         status_line = (
-            f'Pose x={snapshot["x_mm"]:6.0f}mm  '
-            f'y={snapshot["y_mm"]:6.0f}mm  '
-            f'th={snapshot["theta_deg"]:+6.1f}deg | '
-            f'valid={snapshot["valid_points"]:3d} | '
-            f'pan={pan_text} | '
+            f'Heading: {compass_name}  '
+            f'({theta:+.0f}\u00b0)  |  '
+            f'Pos: ({x_m:+.2f}m, {y_m:+.2f}m)  '
+            f'Dist from start: {dist_m:.2f}m  |  '
+            f'Scan: {snapshot["valid_points"]:3d} pts  |  '
+            f'Pan: {pan_text}  |  '
             f'{snapshot["status_note"]}'
         )
         if not robot_visible:
-            status_line += ' | robot off-screen'
+            status_line += '  | [bold red]robot off-screen[/]'
         if snapshot['error_message']:
-            status_line += f' | ERROR: {snapshot["error_message"]}'
+            status_line += f'  | [bold red]ERROR: {snapshot["error_message"]}[/]'
         status_widget.update(status_line)
 
         # Help bar: map legend and key hints.
         help_widget.update(
             'Legend: '
-            f'[{_STYLE_WALL}]{_GLYPH_WALL} wall[/]  '
-            f'[{_STYLE_WALL_SOFT}]{_GLYPH_WALL_SOFT} obstacle[/]  '
-            f'[{_STYLE_FRONTIER}]{_GLYPH_FRONTIER} mixed[/]  '
-            f'[{_STYLE_UNKNOWN}]{_GLYPH_UNKNOWN} unknown[/]  '
-            f'[{_STYLE_FREE_CLEAR}]{_GLYPH_FREE_CLEAR} free[/]  '
-            f'[{_STYLE_ROBOT}]\u25c9 robot[/]  |  '
-            'Keys: +/- zoom  1-5 jump  arrows/hjkl pan  '
+            f'[{_STYLE_WALL}]{_GLYPH_WALL}{_GLYPH_WALL} wall[/]  '
+            f'[{_STYLE_WALL_SOFT}]{_GLYPH_WALL_SOFT}{_GLYPH_WALL_SOFT} near-wall[/]  '
+            f'[{_STYLE_FRONTIER}]{_GLYPH_FRONTIER}{_GLYPH_FRONTIER} frontier[/]  '
+            f'[{_STYLE_UNKNOWN}]   unknown[/]  '
+            f'[{_STYLE_FREE_CLEAR}]   free[/]  '
+            f'[{_STYLE_ROBOT}]\u2191\u25c9 robot[/]  |  '
+            'Keys: +/- zoom  1-6 jump  arrows/hjkl pan  '
             'c center  p pause  q quit'
         )
 
