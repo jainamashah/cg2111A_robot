@@ -28,7 +28,7 @@ MAP_SIZE_PIXELS = 1000
 
 # Real-world area the map covers, in metres.
 # The map will span MAP_SIZE_METERS x MAP_SIZE_METERS metres.
-MAP_SIZE_METERS = 8
+MAP_SIZE_METERS = 3
 
 # How aggressively new LIDAR scans update the map (1 = slow, 10 = fast).
 # Lower values produce smoother maps; higher values react faster to changes.
@@ -110,7 +110,7 @@ MAP_UPDATE_HZ = 4.0
 MAP_UPDATE_INTERVAL = 1.0 / MAP_UPDATE_HZ
 
 # Default zoom level index into ZOOM_HALF_M (0 = full map).
-DEFAULT_ZOOM = 2
+DEFAULT_ZOOM = 0
 
 # How far to pan per key-press, as a fraction of the current view half-width.
 PAN_STEP_FRACTION = 0.20
@@ -128,5 +128,21 @@ ZOOM_HALF_M = [
     MAP_SIZE_METERS / 3.0,
     MAP_SIZE_METERS / 5.0,
     MAP_SIZE_METERS / 8.0,
-    MAP_SIZE_METERS / 16.0,   # ~0.5 m half-width: very close for tight maze corridors
+    MAP_SIZE_METERS / 16.0,
 ]
+
+# ===========================================================================
+# Dead-reckoning odometry
+# ===========================================================================
+
+# Forward speed scaling: mm/s per motor speed unit (0-255).
+# Calibrated: 1000mm/2.75s @ speed 170 → 2.139; 1000mm/3.4s @ speed 130 → 2.262; avg 2.20
+ROBOT_MM_S_PER_UNIT = 2.20
+
+# Turn rate scaling: degrees/s per motor speed unit (0-255), CCW positive.
+# Calibrated: 360°/9.75s @ speed 210 → 36.92 deg/s → 36.92/210 = 0.176
+ROBOT_DEG_S_PER_UNIT = 0.176
+
+# Temp file that pi_sensor.py writes to whenever the motion command changes.
+# slam_process.py reads it on every scan to estimate pose_change for BreezySLAM.
+MOTION_STATE_FILE = '/tmp/alex_motion'

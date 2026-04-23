@@ -50,15 +50,15 @@ void robotBackward() {
 }
 
 void robotTurnLeft() {
-    m1.setSpeed(170); m2.setSpeed(170);
-    m3.setSpeed(170); m4.setSpeed(170);
+    m1.setSpeed(g_speed); m2.setSpeed(g_speed);
+    m3.setSpeed(g_speed); m4.setSpeed(g_speed);
     m4.run(BACKWARD); m3.run(BACKWARD);  // left side back, right side back (flipped = fwd)
     m1.run(BACKWARD); m2.run(BACKWARD);
 }
 
 void robotTurnRight() {
-    m1.setSpeed(170); m2.setSpeed(170);
-    m3.setSpeed(170); m4.setSpeed(170);
+    m1.setSpeed(g_speed); m2.setSpeed(g_speed);
+    m3.setSpeed(g_speed); m4.setSpeed(g_speed);
     m4.run(FORWARD);  m3.run(FORWARD);   // left side fwd, right side fwd (flipped = back)
     m1.run(FORWARD);  m2.run(FORWARD);
 }

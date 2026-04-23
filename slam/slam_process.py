@@ -32,8 +32,40 @@ from settings import (
     MAP_SIZE_PIXELS, MAP_SIZE_METERS, HOLE_WIDTH_MM, MAP_QUALITY,
     LIDAR_OFFSET_DEG, MIN_VALID_POINTS, INITIAL_ROUNDS_SKIP,
     MAP_UPDATE_INTERVAL,
+    ROBOT_MM_S_PER_UNIT, ROBOT_DEG_S_PER_UNIT, MOTION_STATE_FILE,
 )
 from shared_state import ProcessSharedState
+
+
+def _read_motion_state() -> tuple[str, int]:
+    """Read the current motion state written by pi_sensor.py.
+
+    Returns (state, speed) where state is one of:
+      'forward', 'backward', 'left', 'right', 'stop'
+    and speed is the motor speed (0-255) at the time the command was issued.
+    Returns ('stop', 170) if the file does not exist or cannot be parsed.
+    """
+    try:
+        with open(MOTION_STATE_FILE, 'r') as f:
+            parts = f.read().strip().split()
+        return parts[0], int(parts[1])
+    except Exception:
+        return 'stop', 170
+
+
+def _pose_change(motion_state: str, speed: int, dt: float) -> tuple[float, float, float]:
+    """Compute (dxy_mm, dtheta_deg, dt) scaled by current motor speed."""
+    fwd_mm_s  = ROBOT_MM_S_PER_UNIT  * speed
+    turn_deg_s = ROBOT_DEG_S_PER_UNIT * speed
+    if motion_state == 'forward':
+        return fwd_mm_s * dt, 0.0, dt
+    if motion_state == 'backward':
+        return -fwd_mm_s * dt, 0.0, dt
+    if motion_state == 'left':
+        return 0.0, turn_deg_s * dt, dt
+    if motion_state == 'right':
+        return 0.0, -turn_deg_s * dt, dt
+    return 0.0, 0.0, dt
 
 
 # Pre-compute the angle array once so we do not recreate it every scan.
@@ -167,6 +199,7 @@ def run_slam_process(pss: ProcessSharedState) -> None:
     previous_distances: Optional[list[int]] = None
     round_num = 0
     last_map_update = time.monotonic()
+    last_pose_time = time.time()
 
     try:
         for raw_angles, raw_distances in lidar_driver.scan_rounds(lidar, scan_mode):
@@ -191,17 +224,26 @@ def run_slam_process(pss: ProcessSharedState) -> None:
             scan_distances, valid = _resample_scan(raw_angles, raw_distances)
             pss.valid_points.value = valid
 
+            # Compute dead-reckoning pose change since the last slam update.
+            now_wall = time.time()
+            dt = now_wall - last_pose_time
+            last_pose_time = now_wall
+            motion_state, motion_speed = _read_motion_state()
+            pc = _pose_change(motion_state, motion_speed, dt)
+
             # Choose which scan to feed SLAM.
             if valid >= MIN_VALID_POINTS:
                 # Enough fresh data: do a full SLAM update.
-                slam.update(scan_distances, scan_angles_degrees=_SCAN_ANGLES)
+                slam.update(scan_distances, pose_change=pc,
+                            scan_angles_degrees=_SCAN_ANGLES)
                 previous_distances = list(scan_distances)
-                note = f'live ({valid} pts)'
+                note = f'live ({valid} pts) [{motion_state}]'
             elif previous_distances is not None:
                 # Too few fresh readings: reuse the last good scan to keep
                 # the pose estimate from drifting.
-                slam.update(previous_distances, scan_angles_degrees=_SCAN_ANGLES)
-                note = f'reusing previous ({valid} pts)'
+                slam.update(previous_distances, pose_change=pc,
+                            scan_angles_degrees=_SCAN_ANGLES)
+                note = f'reusing previous ({valid} pts) [{motion_state}]'
             else:
                 # No previous scan available yet; wait for a better scan.
                 pss.set_status(f'waiting ({valid} pts)')

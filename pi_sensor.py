@@ -6,6 +6,16 @@ Runs TCP relay for second_terminal.py (Operator 2: arm)
 
 import importlib.util, os, struct, serial, time, sys, select, logging
 
+_MOTION_STATE_FILE = '/tmp/alex_motion'
+
+def _write_motion(state: str):
+    """Write the current motion state and speed for the SLAM process to read."""
+    try:
+        with open(_MOTION_STATE_FILE, 'w') as _f:
+            _f.write(f'{state} {_cur_speed} {time.time():.6f}\n')
+    except Exception:
+        pass
+
 os.environ["LIBCAMERA_LOG_LEVELS"] = "*:FATAL"
 logging.getLogger("picamera2").setLevel(logging.ERROR)
 
@@ -121,9 +131,10 @@ def receiveFrame():
 _estop = STATE_RUNNING
 _camera = None
 _frames = 10
+_cur_speed = 170  # mirrors g_speed on the Arduino (initial value matches robotlib.ino)
 
 def processPacket(pkt):
-    global _estop
+    global _estop, _cur_speed
     cmd = pkt['command']
     if pkt['packetType'] == PACKET_TYPE_RESPONSE:
         if cmd == RESP_STATUS:
@@ -133,7 +144,8 @@ def processPacket(pkt):
             r, g, b = pkt['params'][0], pkt['params'][1], pkt['params'][2]
             print(f"  R={r} Hz  G={g} Hz  B={b} Hz")
         elif cmd == RESP_SPEED:
-            print(f"  Speed: {pkt['params'][0]}")
+            _cur_speed = pkt['params'][0]
+            print(f"  Speed: {_cur_speed}")
         elif cmd == RESP_OK:
             debug = pkt['data'].rstrip(b'\x00').decode('ascii', errors='replace')
             if debug:
@@ -145,18 +157,23 @@ def handleInput(line):
     # Movement and speed commands: send TPacket frames
     if line in ('w', 'f'):
         sendCommand(COMMAND_MOVE_FWD)
+        _write_motion('forward')
         print("going front")
     elif line in ('s', 'b'):
         sendCommand(COMMAND_MOVE_BACK)
+        _write_motion('backward')
         print("going back")
     elif line in ('a',):
         sendCommand(COMMAND_TURN_LEFT)
+        _write_motion('left')
         print("turning left")
     elif line in ('d', 'r'):
         sendCommand(COMMAND_TURN_RIGHT)
+        _write_motion('right')
         print("turning right")
     elif line == 'x':
         sendCommand(COMMAND_STOP)
+        _write_motion('stop')
         print("stopping")
     elif line in ('+', '='):
         sendCommand(COMMAND_SPEED_UP)
@@ -166,6 +183,7 @@ def handleInput(line):
         print("slowing down")
     elif line == 'e':
         sendCommand(COMMAND_ESTOP)
+        _write_motion('stop')
         print("emergency stop")
     elif line == 'c':
         if _estop: print("  Refused: E-Stop"); return

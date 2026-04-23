@@ -9,8 +9,8 @@ os.environ["LIBCAMERA_LOG_LEVELS"] = "*:FATAL"
 CAPTURE_WIDTH  = 640
 CAPTURE_HEIGHT = 480
 
-RENDER_WIDTH  = 120
-RENDER_HEIGHT = 68
+RENDER_WIDTH  = 80
+RENDER_HEIGHT = 44
 
 RESET = "\033[0m"
 
@@ -21,7 +21,7 @@ def cameraOpen():
     import time
     cam = Picamera2()
     config = cam.create_still_configuration(
-        main={"size": (CAPTURE_WIDTH, CAPTURE_HEIGHT), "format": "RGB888"}
+        main={"size": (RENDER_WIDTH, RENDER_HEIGHT), "format": "RGB888"}
     )
     cam.configure(config)
     cam.start()
@@ -35,7 +35,8 @@ def cameraClose(cam):
 def captureFrame(cam):
     import numpy as np
     raw = cam.capture_array("main")
-    return raw[:, :, [2, 1, 0]]
+    # Rotate 180° to correct for inverted camera mounting
+    return raw[::-1, ::-1, [2, 1, 0]]
 
 def _downsample_greyscale(frame, out_w, out_h):
     import numpy as np
